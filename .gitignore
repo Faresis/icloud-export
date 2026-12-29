@@ -1,0 +1,17 @@
+# Publish only the skill, source code, tests and project documentation.
+*
+!/.gitignore
+!/SKILL.md
+!/README.md
+!/LICENSE
+!/agents/
+!/agents/openai.yaml
+!/references/
+!/references/*.md
+!/scripts/
+!/scripts/*.py
+!/scripts/*.swift
+!/scripts/*.sh
+!/scripts/Info.plist
+!/tests/
+!/tests/test_*.py
