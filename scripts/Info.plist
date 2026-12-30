@@ -9,6 +9,6 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
-<key>NSPhotoLibraryUsageDescription</key><string>Check existing Photos IDs and export up to 1,000 new originals to the selected encrypted drive. No Photos library changes.</string>
+<key>NSPhotoLibraryUsageDescription</key><string>Check existing Photos IDs and export the requested original photos and videos to the selected encrypted drive. No Photos library changes.</string>
 <key>NSRemovableVolumesUsageDescription</key><string>Save original photos, videos and verification records on the selected encrypted drive.</string>
 </dict></plist>

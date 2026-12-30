@@ -6,11 +6,11 @@ The app uses PhotoKit to read one original resource at a time. Start with a smal
 
 The exporter selects by Photos creation date, oldest first. It excludes hidden and undated items. It includes individual burst frames. Shared content visible in the library can appear. The order of equal dates is unspecified. This is a sample of the local Photos view. It cannot prove that cloud sync has finished.
 
-Keep the original images, videos, alternate photos, audio and Live Photo motion files. The sample omits edited renditions, album membership and adjustment history. A different Photos ID can refer to identical bytes.
+Keep the original images, videos, alternate photos, audio and Live Photo motion files. The sample omits edited renditions and adjustment history. The exporter automatically saves [dates and metadata](metadata.md), including album membership. A different Photos ID can refer to identical bytes.
 
 ## Preflight
 
-Use macOS 27 or later, its Swift command line tools and Python 3.9 or later. Check `diskutil list external physical`, `diskutil info "$volume"` and free space on both disks. Confirm the intended external drive is mounted, encrypted, unlocked and writable. The operator selects the destination. If encryption or identity is uncertain, stop before writing.
+Use macOS 27 or later, its Swift command line tools and Python 3.9 or later. Check `diskutil list external physical`, `diskutil info "$volume"` and free space on the destination. Confirm the intended external drive is mounted, encrypted, unlocked and writable. The operator selects the destination. If encryption or identity is uncertain, stop before writing.
 
 For a read-only check, use the entry point in SKILL.md. For a new sample only, set the volume and requested count. Run commands from the skill directory.
 
@@ -35,7 +35,7 @@ cat "$build/status.json"
 
 The app can request full Photos access and access to the external drive. The user grants access locally. The PhotoKit read/write authorization class permits reading originals. The code makes no library changes. Rebuilding the app can cause a new prompt. Do not interpret launch success as export success.
 
-Check the aggregate status until it shows a final result. Monitor free space and stop on low space, wrong drive or repeated failures. To request a stop after the active item, run `touch "$build/STOP"`. Do not eject the disk until the app exits. Each request has a 15-minute timeout and at most two retries. Five consecutive failed items stop the pilot. Before each item, the app checks for more than 20 GB of free space on the Mac and more than 5 GB on the external drive. Allow extra space for iCloud downloads and large videos.
+Check the aggregate status until it shows a final result. Monitor free space and stop on low space, wrong drive or repeated failures. To request a stop after the active item, run `touch "$build/STOP"`. Do not eject the disk until the app exits. Each request has a 15-minute timeout and at most two retries. Five consecutive failed items stop the pilot. The exporter checks only the destination volume. It requires 5 GB of headroom plus the known size of the next resource. Photos manages local downloads.
 
 ## Verification
 

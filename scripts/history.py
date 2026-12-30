@@ -37,7 +37,7 @@ def publish(path, raw, lock):
 
 
 def prepare(lines, start, end, status):
-    require(0 <= start < end <= len(lines) and end - start <= 1000)
+    require(0 <= start < end <= len(lines) and (end - start <= 1000 or (status.get("full") and status.get("target")==end)))
     require(status["stage"] == "complete" and status["failed"] == 0)
     matched = status.get("skipped", 0)
     require(start <= matched < end and matched + status["total"] == end)

@@ -74,3 +74,31 @@ The launcher preserves the last completion status in export-status.json. Check t
 - To resume, use a fresh build with the original start and target. Do not increase the target. The app checks the saved selection and already committed records. Missing IDs, changed resources, unexpected files and incomplete manifest lines require investigation. Do not truncate a torn record or discard files automatically.
 - The live writer stops on an error after at most two transfer retries. Report the stage and error code. A stopped run has no completed snapshot. Keep all earlier records. Do not assume a stopped run exported zero items.
 - The offline planner accepts an optional same-library JSONL snapshot with --inventory. Each line needs id, kind, live and files. Each file needs type, contentType and bytes. A known checksum can be supplied as sha256. Null sizes require review in offline comparisons. An offline replay is not a live sync check.
+
+## Full-library restart
+
+Use this mode for an explicitly authorized full export. The 1,000-item limit applies only to bounded extensions and pilots. Full mode selects all accessible photos and videos, including hidden and undated items where available. A restart keeps the saved selection, even if other photos have since arrived.
+
+First confirm the old exporter exited. On the encrypted archive read only aggregate fields from the existing .pending/selection.json. Set start to its start field and target to its target field. Never use the current row count as the original start. Confirm that the saved volume UUID matches the intended drive. Check the manifest prefix, the unique ID count and the remaining ID count locally. Never output IDs.
+
+```bash
+build=$(bash scripts/build.sh)
+bash scripts/start.sh --check "$build" "$volume" "$target"
+bash scripts/start.sh --full "$build" "$volume" "$target" "$archive" "$start"
+```
+
+For a quick restart of a recorded stopped run, create an empty RESUME file in the new build directory before the --full command. Only use this if the last stopped status matches the manifest count. This checks paths, sizes and modification times, reuses prior checksums for unchanged files and rehashes recent or modified files. Omit RESUME for a full reread.
+
+If the last stop was `cancel-timeout`, a quick restart can move the first unfinished item to the end of the queue. This requires another item in the queue, no pending receipt for the first item and no prior deferral of that item. During a full export, a timeout on the first component also postpones the item. The app ignores late data from a canceled request. It stops if two cancellations remain unconfirmed or if it cannot safely postpone a partially saved item. Keep the pending files for recovery.
+
+Check the ready status before using proceed.py as above. Confirm that skipped equals the saved row count, requests is zero and skipped plus total equals the saved target. The exporter checks capacity on the selected external volume only. It verifies new resources on write. It postpones unavailable originals and retries them at the end. If items remain unavailable, preserve the queue and report the incomplete result. Check export-status.json in the archive for progress. Only seal the full run after completion and an independent audit.
+
+## Additional items and incomplete Live Photos
+
+Use a new signed build. An incomplete run with detail `unavailable-originals` also supports RESUME if its checkpoint matches the working manifest.
+
+For an explicitly authorized addition after the previous selection has finished both passes, confirm that every outstanding ID is in deferred.json and that there are no unresolved component receipts. Check the new item count and sizes separately. Before launching the full-library command, write the authorized number of new items (1 to 1000) to `$build/FOLLOWUP`. Launch with the **previous** start and target. This is a new selection, separate from a normal restart. The exporter matches existing items and pending IDs before selecting the earliest unseen additions. Confirm the ready counts, addedItems, addedLive, addedVideos and addedBytes against the inventory. Release with proceed.py using the original start and **new** target. After release the exporter preserves the old selection, pending reasons and status under .pending before installing the expanded queue. On any subsequent restart read the active selection again and omit FOLLOWUP.
+
+For authorized Live Photo recovery, create an empty `$build/RECOVER` before launch. On the second pass the app saves the original still of each Live Photo that lacks a paired video. It also checks for an alternate video and can request the original Live Photo from Photos. Files go into `Live Photo Recovery` on the encrypted volume, with per-file records in its Records directory. Alternate motion files can be modified renditions. These copies do not complete a Live Photo in the main manifest. Keep the missing items in the pending queue. Never replace a verified recovery file or the original library asset.
+
+Check recoveredStills, recoveredMotion and recoveryErrors separately from the complete asset count. Verify each recovery record against its asset ID, recorded type, file size and SHA-256 digest. Verify new manifest rows independently. Report any missing components. Do not seal a run that is still incomplete.

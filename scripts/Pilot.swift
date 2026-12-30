@@ -9,19 +9,40 @@ let base = Bundle.main.bundleURL.deletingLastPathComponent()
 let status = base.appendingPathComponent("status.json")
 let args = CommandLine.arguments
 let preview = args.count == 7 && args[1] == "--preview"
-let extending = args.count == 7 && (preview || args[1] == "--extend")
+let full = args.count == 7 && args[1] == "--full"
+let metadataOnly = args.count == 7 && args[1] == "--metadata"
+var metadataItems = 0
+let extending = args.count == 7 && (preview || full || metadataOnly || args[1] == "--extend")
 guard extending || (args.count == 5 && args[1] == "--export-new-pilot"),
   let parsedVolume = UUID(uuidString: args[3]),
   let parsedLimit = Int(args[4]), (1...(extending ? 99_999_999 : 1000)).contains(parsedLimit)
 else { exit(2) }
 let expectedVolume: UUID = parsedVolume
-let limit: Int = parsedLimit
+var limit: Int = parsedLimit
 let seedCount = extending ? (Int(args[6]) ?? 0) : 0
 var skipped = 0
+var checked = 0
+var priorVerified = 0
+var deferred = 0
+var savedStills = 0
+var savedMotion = 0
+var recoveryErrors = 0
+var addedItems = 0
+var addedBytes: Int64 = 0
+var addedVideos = 0
+var addedLive = 0
+var previousCancelTimeout = false
+// The serial exporter can leave at most one unacknowledged cancellation behind.
+var waitingForCancel: DispatchSemaphore?
+var publishProgress = false
+var destinationFreeBytes: Int64 = 0
+var libraryCount = 0
 var requests = 0
 var unknownSizes = 0
 func checkStop() throws {
-  try require(!fm.fileExists(atPath: base.appendingPathComponent("STOP").path), "user-stop")
+  try require(
+    !fm.fileExists(atPath: base.appendingPathComponent("STOP").path)
+      && !(full && fm.fileExists(atPath: root.appendingPathComponent("STOP").path)), "user-stop")
 }
 let mount = URL(fileURLWithPath: args[2], isDirectory: true)
 guard mount.deletingLastPathComponent().path == "/Volumes",
@@ -66,25 +87,36 @@ func json(_ obj: Any) throws -> Data {
 }
 func report(_ stage: String, _ detail: String = "") {
   let obj: [String: Any] = [
-    "stage": stage, "detail": detail, "total": total, "photos": photos, "videos": videos,
+    "stage": stage, "detail": detail, "metadataItems": metadataItems, "checked": checked,
+    "priorVerifiedFiles": priorVerified,
+    "deferred": deferred, "archived": skipped + photos + videos,
+    "recoveredStills": savedStills, "recoveredMotion": savedMotion,
+    "recoveryErrors": recoveryErrors,
+    "addedItems": addedItems, "addedBytes": addedBytes, "addedVideos": addedVideos,
+    "addedLive": addedLive,
+    "destinationFreeBytes": destinationFreeBytes,
+    "total": total, "photos": photos,
+    "videos": videos,
     "live": paired, "files": files, "failed": failed, "retries": retried, "bytes": bytes,
     "time": dates.string(from: Date()), "skipped": skipped, "requests": requests,
-    "matchedWithoutSize": unknownSizes,
+    "matchedWithoutSize": unknownSizes, "available": libraryCount, "target": limit, "full": full,
   ]
   try? json(obj).write(to: status, options: .atomic)
+  if publishProgress && (stage != "exporting" || (photos + videos) % 20 == 0) {
+    try? json(obj).write(to: root.appendingPathComponent("export-status.json"), options: .atomic)
+  }
 }
-func checkDrive() throws {
+func checkDrive(_ resource: PHAssetResource? = nil) throws {
+  // Photos manages its own local storage. Only the archive volume gates transfers.
   let attrs = try mount.resourceValues(forKeys: [
     .volumeUUIDStringKey, .volumeAvailableCapacityKey, .volumeIsLocalKey,
   ])
   guard attrs.volumeUUIDString?.uppercased() == expectedVolume.uuidString,
     attrs.volumeIsLocal == true
   else { throw Issue("wrong-volume") }
-  guard (attrs.volumeAvailableCapacity ?? 0) > 5_000_000_000 else { throw Issue("low-space") }
-  let home = try URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityKey])
-  guard (home.volumeAvailableCapacity ?? 0) > 20_000_000_000 else {
-    throw Issue("low-internal-space")
-  }
+  destinationFreeBytes = Int64(attrs.volumeAvailableCapacity ?? 0)
+  let expected = max(0, Int64(resource?.dataSize ?? 0))
+  guard destinationFreeBytes - expected > 5_000_000_000 else { throw Issue("low-space") }
 }
 func digest(_ hash: SHA256.Digest) -> String { hash.map { String(format: "%02x", $0) }.joined() }
 func verify(_ url: URL) throws -> String {
@@ -101,9 +133,13 @@ func outputName(_ r: PHAssetResource, _ number: Int, _ part: Int) -> String {
     ? suffix.lowercased() : "bin"
   return String(format: "%04d-%02d.", number, part) + ext
 }
-func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: Any] {
+func save(
+  _ r: PHAssetResource, _ number: Int, _ part: Int,
+  recovery: (url: URL, receipt: URL, key: String)? = nil
+) throws -> [String: Any] {
+  try checkDrive(r)
   let filename = outputName(r, number, part)
-  let target = originals.appendingPathComponent(filename)
+  let target = recovery?.url ?? originals.appendingPathComponent(filename)
   let staging = extending ? folder.appendingPathComponent(".pending") : originals
   let tmp = staging.appendingPathComponent(".partial-" + UUID().uuidString)
   guard fm.createFile(atPath: tmp.path, contents: nil) else { throw Issue("create-failed") }
@@ -111,6 +147,8 @@ func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: A
   defer { if !preservePending && fm.fileExists(atPath: tmp.path) { try? fm.removeItem(at: tmp) } }
   let handle = try FileHandle(forWritingTo: tmp)
   let done = DispatchSemaphore(value: 0)
+  let transferLock = NSLock()
+  var discarded = false
   var issue: Error?
   var hash = SHA256()
   var count: Int64 = 0
@@ -121,7 +159,9 @@ func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: A
   let ticket = manager.requestData(
     for: r, options: options,
     dataReceivedHandler: { data in
-      if issue != nil { return }
+      transferLock.lock()
+      defer { transferLock.unlock() }
+      if discarded || issue != nil { return }
       do {
         try handle.write(contentsOf: data)
         hash.update(data: data)
@@ -129,14 +169,24 @@ func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: A
       } catch { issue = error }
     },
     completionHandler: { error in
+      transferLock.lock()
+      defer { transferLock.unlock() }
       if let e = error { issue = e }
       done.signal()
     })
   if done.wait(timeout: .now() + 900) == .timedOut {
     manager.cancelDataRequest(ticket)
     if done.wait(timeout: .now() + 15) == .timedOut {
-      report("stopped", "cancel-timeout")
-      exit(2)
+      // Ignore late chunks before closing this request's unique temporary file.
+      transferLock.lock()
+      discarded = true
+      transferLock.unlock()
+      try handle.close()
+      guard full && part == 1 && waitingForCancel?.wait(timeout: .now()) != .timedOut else {
+        throw Issue("cancel-timeout")
+      }
+      waitingForCancel = done
+      throw Issue("timeout")
     }
     issue = Issue("timeout")
   }
@@ -150,14 +200,16 @@ func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: A
   let checksum = digest(hash.finalize())
   guard try verify(tmp) == checksum else { throw Issue("checksum-mismatch") }
   let record: [String: Any] = [
-    "file": "Originals/" + filename, "originalName": r.filename ?? "", "type": r.type.rawValue,
+    "file": recovery?.url.lastPathComponent ?? ("Originals/" + filename),
+    "originalName": r.filename ?? "", "type": r.type.rawValue,
     "bytes": count, "sha256": checksum, "contentType": r.contentType.identifier,
   ]
   if extending {
     var receipt = record
     receipt["temp"] = tmp.lastPathComponent
-    receipt["assetID"] = r.assetLocalIdentifier
-    let receiptURL = staging.appendingPathComponent(filename + ".json")
+    receipt["assetID"] = recovery?.key ?? r.assetLocalIdentifier
+    if recovery != nil { receipt["incompleteLivePhoto"] = true }
+    let receiptURL = recovery?.receipt ?? staging.appendingPathComponent(filename + ".json")
     try json(receipt).write(to: receiptURL, options: .withoutOverwriting)
     preservePending = true
     let checkpoint = try FileHandle(forWritingTo: receiptURL)
@@ -167,20 +219,35 @@ func save(_ r: PHAssetResource, _ number: Int, _ part: Int) throws -> [String: A
   } else {
     try fm.moveItem(at: tmp, to: target)
   }
-  bytes += count
-  files += 1
+  if recovery == nil {
+    bytes += count
+    files += 1
+  }
   return record
 }
 func run() throws {
   report("checking-volume")
   try checkDrive()
+  if metadataOnly {
+    let token = ProcessInfo.processInfo.beginActivity(
+      options: [.userInitiated, .idleSystemSleepDisabled], reason: "Save Photos metadata")
+    defer { ProcessInfo.processInfo.endActivity(token) }
+    try catalog(root, standalone: true)
+    report("metadata-complete")
+    return
+  }
   report("selecting")
   let opts = PHFetchOptions()
   opts.predicate = NSPredicate(
     format: "(mediaType == %d OR mediaType == %d) AND creationDate != nil",
     PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
   opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
-  opts.includeHiddenAssets = false
+  if full {
+    opts.predicate = NSPredicate(
+      format: "(mediaType == %d OR mediaType == %d)", PHAssetMediaType.image.rawValue,
+      PHAssetMediaType.video.rawValue)
+  }
+  opts.includeHiddenAssets = full
   opts.includeAllBurstAssets = true
   opts.wantsIncrementalChangeDetails = false
   if extending {
@@ -231,10 +298,12 @@ func run() throws {
         for attempt in 0...2 {
           do {
             results.append(try save(r, idx + 1, j + 1))
+            try setCaptureTime(
+              originals.appendingPathComponent(outputName(r, idx + 1, j + 1)), asset.creationDate)
             break
           } catch {
             let code = message(error)
-            if attempt == 2 {
+            if attempt == 2 || results.count > j {
               errors.append(code)
               break
             }
@@ -265,6 +334,7 @@ func run() throws {
     }
   }
   try log.synchronize()
+  if failed == 0 { try catalog(folder) }
   report(failed == 0 ? "complete" : "incomplete")
 }
 func start() {
@@ -279,7 +349,10 @@ func start() {
       exit(1)
     }
     DispatchQueue.global(qos: .userInitiated).async {
-      do { try run() } catch { report("stopped", message(error)) }
+      do { try run() } catch {
+        if full && requests > 0 && message(error) != "user-stop" { failed = 1 }
+        report("stopped", message(error))
+      }
       DispatchQueue.main.async { app.terminate(nil) }
     }
   }

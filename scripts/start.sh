@@ -1,11 +1,11 @@
 #!/bin/bash
 # Check the encrypted external drive and launch the requested Photos mode.
 set -euo pipefail
-if [[ $# == 6 && ( "$1" == --preview || "$1" == --extend ) ]]; then
+if [[ $# == 6 && ( "$1" == --preview || "$1" == --extend || "$1" == --full || "$1" == --metadata ) ]]; then
     [[ "$5" == "$3/"* && -d "$5" && ! -L "$5" && "$6" =~ ^[1-9][0-9]{0,7}$ ]]
 elif [[ $# != 4 || ( "$1" != --export-new-pilot && "$1" != --check ) ]]; then
     echo 'Usage: bash start.sh (--check|--export-new-pilot) BUILD_DIR /Volumes/NAME COUNT' >&2
-    echo '       bash start.sh (--preview|--extend) BUILD_DIR /Volumes/NAME TARGET ARCHIVE START' >&2
+    echo '       bash start.sh (--preview|--extend|--full|--metadata) BUILD_DIR /Volumes/NAME TARGET ARCHIVE START' >&2
     exit 2
 fi
 base=$2
@@ -36,7 +36,7 @@ if [[ ! -f "$pin" || -L "$pin" || "$(<"$pin")" != "$volume_id" ]]; then
     exit 1
 fi
 if [[ "$1" == --check ]]; then echo "Preflight passed."; exit 0; fi
-if [[ "$1" == --preview || "$1" == --extend ]]; then
+if [[ "$1" == --preview || "$1" == --extend || "$1" == --full || "$1" == --metadata ]]; then
     if [[ "$1" == --preview && -d "$base/started" ]]; then
         # Preserve the completed run before a read-only live repeat on the same signed app.
         python3 -B - "$base" <<'PYTHON'

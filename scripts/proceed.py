@@ -7,7 +7,10 @@ from pathlib import Path
 def allow(base, start, target):
     data = json.loads((base / "status.json").read_bytes())
     if (data["stage"] != "ready" or data["requests"] or data["failed"]
-            or not 1 <= start < target <= start + 1000
+            or not 1 <= start < target
+            or (target > start + 1000 and not (
+                data.get("full") is True and data.get("target") == target
+                and data.get("available", 0) >= target))
             or not start <= data["skipped"] < target
             or data["skipped"] + data["total"] != target
             or (base / "STOP").exists()):

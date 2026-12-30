@@ -79,8 +79,11 @@ def audit(root, expected):
     # Append order can differ from capture order for items imported later.
     for i, row in enumerate(records(root / "manifest.jsonl"), 1):
         require(i == row["index"] and row["id"] not in index)
-        date = datetime.datetime.fromisoformat(row["created"].replace("Z", "+00:00"))
-        require(date.tzinfo is not None)
+        if row.get("undated") is True:
+            require(row["created"] == "")
+        else:
+            date = datetime.datetime.fromisoformat(row["created"].replace("Z", "+00:00"))
+            require(date.tzinfo is not None)
         good = complete(row) and row["errors"] == []
         sig = signature(row)
         for f in row["files"]:
