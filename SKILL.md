@@ -1,11 +1,17 @@
 ---
 name: icloud-export
-description: Export original iCloud Photos and videos from a trusted Mac to an encrypted local drive. Verify an archive, preview matches, add new items, or resume an interrupted export.
+description: Export iCloud Drive documents, original photos and videos, or edited Photos versions from a trusted Mac to an encrypted local drive. Verify the archive and incrementally add changes.
 ---
 
 # iCloud export
 
-Only the Photos module is available. Run local commands from the skill directory.
+Run local commands from the skill directory. Use only the categories the user selected.
+
+## iCloud Drive
+
+Follow [Drive export and verification](references/drive.md). Confirm the mounted destination, inventory the synced folders and selected app document folders, request any cloud-only files, copy incrementally and verify against the source. Keep version history and records on the encrypted volume. Never follow an external link or delete source data.
+
+## Photos
 
 - **Check files offline**. Run `python3 -B scripts/plan.py "$archive" --expected "$count"` with the expected total. Add `--replay` for a simulation based on saved records. This does not check the live library.
 - **Compare with Photos**. Follow [Incremental export](references/additive.md) in preview mode. The app checks the local files and reads PhotoKit metadata. It does not request original data.
@@ -20,4 +26,4 @@ Completed items share one Originals directory. Preserve the working manifest, re
 
 Keep media, names, capture dates, IDs, raw diagnostics, manifests and private paths on the user's device. Return only aggregate counts, sizes, error codes and requested output paths. Keep passphrases in the macOS interface. Never add archive data to the skill or Git.
 
-Keep the Photos library, drive format, synchronization and account security settings unchanged. A local export can download originals from iCloud through PhotoKit.
+Keep the Photos library, drive format, synchronization and account security settings unchanged. A local export can download originals through PhotoKit or request document contents through macOS.

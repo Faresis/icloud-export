@@ -1,19 +1,18 @@
 # iCloud Export
 
-Export original photos and videos from Apple Photos on a Mac to an encrypted external drive. Run it again to add new items while keeping existing files in place.
+Export iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
 
-The exporter uses Apple's PhotoKit on your Mac. It can download originals from iCloud when the Mac has only a preview. It processes one resource at a time, verifies the saved bytes with SHA-256 and records each completed item. You can use the terminal or an agent that reads [SKILL.md](SKILL.md).
-
-This project supports iCloud Photos only. It does not export iCloud Drive, device backups or other iCloud services.
+- [iCloud Drive](references/drive.md) preserves the folder structure and file dates, keeps previous versions and verifies files with SHA-256. macOS downloads cloud-only files to its local cache first.
+- [Photos](references/photos.md) uses PhotoKit to download originals and verifies each file with SHA-256. Export [edited versions](references/edited.md) separately.
 
 ## Before you start
 
 - Use a Mac with macOS 27 or later, the matching Xcode Command Line Tools and Python 3.9 or later.
-- Check that your System Photo Library has finished syncing with iCloud. Use the same Mac and library for later runs.
-- Connect and unlock a writable, encrypted external APFS volume. The app does not format the drive. It checks only the destination and keeps a 5 GB margin there. Photos manages its own local cache.
+- For Photos, check that your System Photo Library has finished syncing with iCloud. Use the same Mac and library for later runs.
+- Connect and unlock a writable, encrypted external APFS volume. The Photos exporter keeps a 5 GB margin on the destination. Allow space on the Mac for local caches.
 - Keep the archive outside the repository. Manifests and metadata can contain private filenames, dates, Photos identifiers, captions, keywords and album names. Keep them off GitHub. Share only aggregate counts or error codes when reporting an issue.
 
-## Try a small export
+## Try a small Photos export
 
 ### 1. Build and check the destination
 
