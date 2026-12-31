@@ -1,7 +1,8 @@
 # iCloud Export
 
-Export iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
+Export Apple Notes, iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
 
+- [Apple Notes](references/notes.md) preserves an offline native snapshot, converts unprotected notes to Markdown and verifies attachments, dates and checksums.
 - [iCloud Drive](references/drive.md) preserves the folder structure and file dates, keeps previous versions and verifies files with SHA-256. macOS downloads cloud-only files to its local cache first.
 - [Photos](references/photos.md) uses PhotoKit to download originals and verifies each file with SHA-256. Export [edited versions](references/edited.md) separately.
 

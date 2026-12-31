@@ -1,11 +1,15 @@
 ---
 name: icloud-export
-description: Export iCloud Drive documents, original photos and videos, or edited Photos versions from a trusted Mac to an encrypted local drive. Verify the archive and incrementally add changes.
+description: Export Apple Notes, iCloud Drive documents, original photos and videos, or edited Photos versions from a trusted Mac to an encrypted local drive. Verify the archive and incrementally add changes.
 ---
 
 # iCloud export
 
 Run local commands from the skill directory. Use only the categories the user selected.
+
+## Apple Notes
+
+Follow [Notes export and verification](references/notes.md) for a fresh offline Notes snapshot. Confirm account scope, protected counts, destination identity and attachment availability. Preserve the native store, convert only unprotected notes to Markdown and verify the archive against the source. Review missing representations and size differences before reporting completion. Never change locks or sync settings.
 
 ## iCloud Drive
 
