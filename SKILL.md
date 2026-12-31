@@ -10,6 +10,7 @@ Only the Photos module is available. Run local commands from the skill directory
 - **Check files offline**. Run `python3 -B scripts/plan.py "$archive" --expected "$count"` with the expected total. Add `--replay` for a simulation based on saved records. This does not check the live library.
 - **Compare with Photos**. Follow [Incremental export](references/additive.md) in preview mode. The app checks the local files and reads PhotoKit metadata. It does not request original data.
 - **Full library**. Follow [Full-library restart](references/additive.md#full-library-restart) for a saved full-library queue. Only the external archive volume controls the free-space check. Do not change macOS storage settings.
+- **Edited photos and videos**. For an authorized export of current edits, follow [Edited versions](references/edited.md). Use the existing archive as the argument. Keep the independent Edited directory, dated metadata and previous versions. Verify the result with scripts/edited.py.
 - **Extend or resume**. Follow [Incremental export](references/additive.md) with the authorized initial count and target total. Keep the same target after an interruption. Stop if an archive or identity check fails. Never use a fresh pilot to resume.
 - **Start a new archive**. Follow [Photos procedure](references/photos.md) for a new sample only. It exports up to 1,000 of the earliest visible dated items to a new directory.
 

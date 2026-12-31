@@ -8,11 +8,13 @@ let fm = FileManager.default
 let base = Bundle.main.bundleURL.deletingLastPathComponent()
 let status = base.appendingPathComponent("status.json")
 let args = CommandLine.arguments
+let edited = args.count == 7 && args[1] == "--edited"
 let preview = args.count == 7 && args[1] == "--preview"
 let full = args.count == 7 && args[1] == "--full"
 let metadataOnly = args.count == 7 && args[1] == "--metadata"
 var metadataItems = 0
-let extending = args.count == 7 && (preview || full || metadataOnly || args[1] == "--extend")
+let extending =
+  args.count == 7 && (preview || full || edited || metadataOnly || args[1] == "--extend")
 guard extending || (args.count == 5 && args[1] == "--export-new-pilot"),
   let parsedVolume = UUID(uuidString: args[3]),
   let parsedLimit = Int(args[4]), (1...(extending ? 99_999_999 : 1000)).contains(parsedLimit)
@@ -42,7 +44,9 @@ var unknownSizes = 0
 func checkStop() throws {
   try require(
     !fm.fileExists(atPath: base.appendingPathComponent("STOP").path)
-      && !(full && fm.fileExists(atPath: root.appendingPathComponent("STOP").path)), "user-stop")
+      && !(edited && fm.fileExists(atPath: root.appendingPathComponent("Edited/STOP").path))
+      && !((full || edited) && fm.fileExists(atPath: root.appendingPathComponent("STOP").path)),
+    "user-stop")
 }
 let mount = URL(fileURLWithPath: args[2], isDirectory: true)
 guard mount.deletingLastPathComponent().path == "/Volumes",
@@ -86,7 +90,7 @@ func json(_ obj: Any) throws -> Data {
   try JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes])
 }
 func report(_ stage: String, _ detail: String = "") {
-  let obj: [String: Any] = [
+  var obj: [String: Any] = [
     "stage": stage, "detail": detail, "metadataItems": metadataItems, "checked": checked,
     "priorVerifiedFiles": priorVerified,
     "deferred": deferred, "archived": skipped + photos + videos,
@@ -101,9 +105,15 @@ func report(_ stage: String, _ detail: String = "") {
     "time": dates.string(from: Date()), "skipped": skipped, "requests": requests,
     "matchedWithoutSize": unknownSizes, "available": libraryCount, "target": limit, "full": full,
   ]
+  if edited {
+    obj["edited"] = true
+    obj["editStats"] = editStats
+  }
   try? json(obj).write(to: status, options: .atomic)
   if publishProgress && (stage != "exporting" || (photos + videos) % 20 == 0) {
-    try? json(obj).write(to: root.appendingPathComponent("export-status.json"), options: .atomic)
+    let progressRoot = edited ? root.appendingPathComponent("Edited") : root
+    try? json(obj).write(
+      to: progressRoot.appendingPathComponent("export-status.json"), options: .atomic)
   }
 }
 func checkDrive(_ resource: PHAssetResource? = nil) throws {
@@ -133,18 +143,7 @@ func outputName(_ r: PHAssetResource, _ number: Int, _ part: Int) -> String {
     ? suffix.lowercased() : "bin"
   return String(format: "%04d-%02d.", number, part) + ext
 }
-func save(
-  _ r: PHAssetResource, _ number: Int, _ part: Int,
-  recovery: (url: URL, receipt: URL, key: String)? = nil
-) throws -> [String: Any] {
-  try checkDrive(r)
-  let filename = outputName(r, number, part)
-  let target = recovery?.url ?? originals.appendingPathComponent(filename)
-  let staging = extending ? folder.appendingPathComponent(".pending") : originals
-  let tmp = staging.appendingPathComponent(".partial-" + UUID().uuidString)
-  guard fm.createFile(atPath: tmp.path, contents: nil) else { throw Issue("create-failed") }
-  var preservePending = false
-  defer { if !preservePending && fm.fileExists(atPath: tmp.path) { try? fm.removeItem(at: tmp) } }
+func transfer(_ r: PHAssetResource, _ tmp: URL, _ part: Int) throws -> (Int64, String) {
   let handle = try FileHandle(forWritingTo: tmp)
   let done = DispatchSemaphore(value: 0)
   let transferLock = NSLock()
@@ -182,7 +181,8 @@ func save(
       discarded = true
       transferLock.unlock()
       try handle.close()
-      guard full && part == 1 && waitingForCancel?.wait(timeout: .now()) != .timedOut else {
+      guard (full || edited) && part == 1 && waitingForCancel?.wait(timeout: .now()) != .timedOut
+      else {
         throw Issue("cancel-timeout")
       }
       waitingForCancel = done
@@ -199,6 +199,21 @@ func save(
   }
   let checksum = digest(hash.finalize())
   guard try verify(tmp) == checksum else { throw Issue("checksum-mismatch") }
+  return (count, checksum)
+}
+func save(
+  _ r: PHAssetResource, _ number: Int, _ part: Int,
+  recovery: (url: URL, receipt: URL, key: String)? = nil
+) throws -> [String: Any] {
+  try checkDrive(r)
+  let filename = outputName(r, number, part)
+  let target = recovery?.url ?? originals.appendingPathComponent(filename)
+  let staging = extending ? folder.appendingPathComponent(".pending") : originals
+  let tmp = staging.appendingPathComponent(".partial-" + UUID().uuidString)
+  guard fm.createFile(atPath: tmp.path, contents: nil) else { throw Issue("create-failed") }
+  var preservePending = false
+  defer { if !preservePending && fm.fileExists(atPath: tmp.path) { try? fm.removeItem(at: tmp) } }
+  let (count, checksum) = try transfer(r, tmp, part)
   let record: [String: Any] = [
     "file": recovery?.url.lastPathComponent ?? ("Originals/" + filename),
     "originalName": r.filename ?? "", "type": r.type.rawValue,
@@ -228,6 +243,13 @@ func save(
 func run() throws {
   report("checking-volume")
   try checkDrive()
+  if edited {
+    let token = ProcessInfo.processInfo.beginActivity(
+      options: [.userInitiated, .idleSystemSleepDisabled], reason: "Export edited Photos versions")
+    defer { ProcessInfo.processInfo.endActivity(token) }
+    try exportEdits()
+    return
+  }
   if metadataOnly {
     let token = ProcessInfo.processInfo.beginActivity(
       options: [.userInitiated, .idleSystemSleepDisabled], reason: "Save Photos metadata")

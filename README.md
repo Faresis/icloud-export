@@ -73,11 +73,16 @@ cat "$build/status.json"
 
 Wait for `ready`. Confirm that `skipped` equals the starting count, `requests` is zero and `skipped + total` equals the displayed target. Use that target with [the release and verification steps](references/additive.md#preview-or-extend). If the exporter stops, follow [the restart instructions](references/additive.md#full-library-restart). Keep the pending records for any [incomplete Live Photos](references/additive.md#additional-items-and-incomplete-live-photos).
 
+## Export edited versions
+
+Follow [Edited versions](references/edited.md) to add current photos and videos to an existing archive. This separate operation preserves originals, skips verified versions, keeps earlier edits and saves a dated metadata catalog.
+
 ## Archive layout
 
 ```text
 Photos Pilot - …/
 ├── Originals/       Original media from all runs
+├── Edited/          Optional edited media, metadata and history
 ├── manifest.jsonl   One record per completed Photos item
 ├── Manifests/       Dated records and summaries
 ├── Metadata/        Dated JSON catalogs with file and album links
