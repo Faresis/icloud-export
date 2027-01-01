@@ -1,7 +1,10 @@
 # iCloud Export
 
-Export Reminders, iCloud Mail, Apple Notes, iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
+Export iCloud data from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
 
+- [Contacts](references/contacts.md) saves vCards, group memberships, contact metadata and available photos.
+- [Calendar](references/calendar.md) saves iCloud calendars as iCalendar files with JSON metadata and available attachments.
+- [Safari](references/safari.md) saves bookmarks and Reading List data in the original property list, HTML and JSON.
 - [Reminders](references/reminders.md) exports an offline native snapshot, JSON records, iCalendar lists and attachments. It checks dates and file integrity.
 - [iCloud Mail](references/mail.md) tests attachment reconstruction and verifies incremental exports of native files and EML messages.
 - [Apple Notes](references/notes.md) preserves an offline native snapshot, converts unprotected notes to Markdown and verifies attachments, dates and checksums.
@@ -56,7 +59,7 @@ python3 -B scripts/history.py "$archive" --run "$count" "$build/status.json" --l
 
 This command checks the files and saves a manifest and summary for the run. The optional `--lock` flag protects these two files from accidental changes. The drive owner can remove the lock. Save the records before the temporary build directory is cleared.
 
-## Add more items
+## Add more Photos items
 
 **Use the [incremental procedure](references/additive.md) for every later run.** Starting another pilot creates a separate archive.
 
@@ -79,7 +82,7 @@ Wait for `ready`. Confirm that `skipped` equals the starting count, `requests` i
 
 Follow [Edited versions](references/edited.md) to add current photos and videos to an existing archive. This separate operation preserves originals, skips verified versions, keeps earlier edits and saves a dated metadata catalog.
 
-## Archive layout
+## Photos archive layout
 
 ```text
 Photos Pilot - …/
