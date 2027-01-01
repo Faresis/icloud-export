@@ -1,3 +1,3 @@
 interface:
   display_name: "iCloud Export"
-  short_description: "Export and verify Mail, Notes, Drive and Photos on a Mac"
+  short_description: "Export Reminders, Mail, Notes, Drive and Photos on a Mac"

@@ -1,11 +1,15 @@
 ---
 name: icloud-export
-description: Export iCloud Mail, Apple Notes, iCloud Drive documents, original photos and videos, or edited Photos versions from a trusted Mac to an encrypted local drive. Verify the archive and incrementally add changes.
+description: Export Reminders, iCloud Mail, Apple Notes, iCloud Drive documents, original photos and videos, or edited Photos versions from a trusted Mac to an encrypted local drive. Verify the archive and incrementally add changes.
 ---
 
 # iCloud export
 
 Run local commands from the skill directory. Use only the categories the user selected.
+
+## Reminders
+
+Follow [Reminders export and verification](references/reminders.md). Use a fresh offline snapshot. Count top-level reminders and subtasks separately. Preserve the native files, original dates, structured JSON, iCalendar lists and attachments. Compare the archive to the source and report unsupported calendar fields and link exceptions.
 
 ## iCloud Mail
 

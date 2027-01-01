@@ -1,7 +1,8 @@
 # iCloud Export
 
-Export iCloud Mail, Apple Notes, iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
+Export Reminders, iCloud Mail, Apple Notes, iCloud Drive files, original photos and videos, and edited Photos versions from a Mac to an encrypted external drive. Later runs skip verified matches. Use the terminal or an agent that reads [SKILL.md](SKILL.md).
 
+- [Reminders](references/reminders.md) exports an offline native snapshot, JSON records, iCalendar lists and attachments. It checks dates and file integrity.
 - [iCloud Mail](references/mail.md) tests attachment reconstruction and verifies incremental exports of native files and EML messages.
 - [Apple Notes](references/notes.md) preserves an offline native snapshot, converts unprotected notes to Markdown and verifies attachments, dates and checksums.
 - [iCloud Drive](references/drive.md) preserves the folder structure and file dates, keeps previous versions and verifies files with SHA-256. macOS downloads cloud-only files to its local cache first.
